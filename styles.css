@@ -35,16 +35,17 @@ button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
+/* Pinned to the real edges with inset: 0. No 100vh/100dvh: in iOS 26 Home Screen apps those come back
+   short by about the status bar's height, which left a blank band under the tab bar. */
 #app {
   position: fixed; inset: 0;
   display: grid; grid-template-rows: auto 1fr auto;
-  height: 100dvh;
 }
 
 /* ---------- header (sits under the status bar) ---------- */
 .top {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: calc(var(--sat) + 10px) calc(var(--sar) + 16px) 10px calc(var(--sal) + 20px);
+  padding: calc(var(--sat) + 8px) calc(var(--sar) + 16px) 10px calc(var(--sal) + 20px);
   background: var(--bg);
   border-bottom: 1px solid transparent;
   transition: border-color .2s;

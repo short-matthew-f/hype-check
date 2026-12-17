@@ -457,7 +457,8 @@ function openSettings() {
       <button class="btn quiet export">Export backup</button>
       <button class="btn quiet import">Import backup</button><input type="file" accept="application/json,.json" class="file" hidden>
       <div class="hint">Your list lives only on this phone. Export now and then.</div></div>
-    <p class="attrib">This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability from JustWatch.</p>` });
+    <p class="attrib">This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability from JustWatch.</p>
+    <p class="attrib">Screen: ${esc(screenInfo())}</p>` });
   const body = $(".sheet-body", el);
   $("#k", body).addEventListener("change", e => { s.key = e.target.value.trim(); save(); render(); refreshStale(); });
   $(".test", body).addEventListener("click", async () => {
@@ -494,6 +495,18 @@ function openSettings() {
       save(); render(); toast(`Imported ${n} movies`);
     } catch { toast("That file isn't a Hype Check backup"); }
   });
+}
+
+// What this phone reports about its screen, so layout problems can be diagnosed from a screenshot of Settings.
+function screenInfo() {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)";
+  document.body.append(probe);
+  const cs = getComputedStyle(probe), top = parseFloat(cs.paddingTop) || 0, bottom = parseFloat(cs.paddingBottom) || 0;
+  probe.remove();
+  const app = $("#app").getBoundingClientRect();
+  const mode = navigator.standalone || matchMedia("(display-mode: standalone)").matches ? "Home Screen app" : "Safari tab";
+  return `${mode} · screen ${screen.width}×${screen.height} · app ${Math.round(app.width)}×${Math.round(app.height)} · insets top ${top}, bottom ${bottom}`;
 }
 
 // ---------- toast ----------
