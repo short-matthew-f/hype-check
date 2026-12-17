@@ -1,0 +1,16 @@
+{
+  "name": "Hype Check",
+  "short_name": "Hype Check",
+  "description": "Movies you saw trailers for, how hyped you were, and how good they turned out.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101218",
+  "theme_color": "#101218",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
