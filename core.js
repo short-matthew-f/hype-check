@@ -71,10 +71,13 @@ export function providersFor(details, region = "US") {
 export function movieFromDetails(details, region = "US", prev = {}) {
   const rel = pickReleaseDate(details, region);
   const moved = prev.release && rel.date && prev.release !== rel.date ? prev.release : prev.movedFrom ?? null;
+  const genres = Array.isArray(details.genres) ? details.genres.map(g => g?.name).filter(Boolean) : prev.genres ?? [];
   return {
     ...prev,
     id: details.id,
     title: details.title,
+    originalTitle: details.original_title && details.original_title !== details.title ? details.original_title : null,
+    genres,
     year: (rel.date || details.release_date || "").slice(0, 4) || null,
     poster: details.poster_path ?? prev.poster ?? null,
     overview: details.overview ?? prev.overview ?? "",
@@ -119,6 +122,34 @@ export function grouped(movies, now = new Date(), lead = 21) {
   g.tba.sort((a, b) => a.title.localeCompare(b.title));
   g.stale.sort((a, b) => -byDate(a, b));
   return g;
+}
+
+// ---------- search and genre filter (over your own films) ----------
+// Lowercase, accents stripped, punctuation to spaces: "Amélie" matches "amelie", "Spider-Man" matches "spider man".
+export function normalize(s) {
+  return String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+// Every typed word must appear somewhere in the title (or original title), in any order.
+// Every selected genre must be on the film: two chips narrow ("Horror" + "Comedy" = horror comedies).
+export function matches(movie, { q = "", genres = [] } = {}) {
+  const words = normalize(q).split(" ").filter(Boolean);
+  if (words.length) {
+    const hay = " " + normalize(movie.title) + " " + normalize(movie.originalTitle) + " ";
+    if (!words.every(w => hay.includes(" " + w) || hay.includes(w))) return false;
+  }
+  const want = [...genres];
+  if (want.length && !want.every(g => (movie.genres || []).includes(g))) return false;
+  return true;
+}
+
+export const filterActive = f => !!(normalize(f?.q) || (f?.genres && [...f.genres].length));
+
+// Genres present in your films, most common first, for the chip row.
+export function genreCounts(movies) {
+  const n = new Map();
+  for (const m of movies) for (const g of new Set(m.genres || [])) n.set(g, (n.get(g) || 0) + 1);
+  return [...n].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 // ---------- hype vs actual ----------
@@ -228,7 +259,8 @@ export function sanitize(data) {
   for (const [id, m] of Object.entries(data.movies || {})) {
     if (!m || typeof m.title !== "string") continue;
     const star = v => (v == null || isNaN(+v) ? null : Math.min(5, Math.max(0.5, Math.round(+v * 2) / 2)));
-    movies[id] = { ...m, id: m.id ?? +id, hype: star(m.hype), score: star(m.score) };
+    const genres = Array.isArray(m.genres) ? m.genres.filter(g => typeof g === "string") : undefined;
+    movies[id] = { ...m, id: m.id ?? +id, hype: star(m.hype), score: star(m.score), ...(genres ? { genres } : {}) };
   }
   return { version: 1, movies, settings };
 }

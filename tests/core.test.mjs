@@ -154,6 +154,47 @@ test("long ics lines are folded under 75 octets", () => {
   for (const line of ics.split("\r\n")) assert.ok(new TextEncoder().encode(line).length <= 75, line);
 });
 
+test("movieFromDetails stores genre names and an original title only when it differs", () => {
+  const m = C.movieFromDetails({ id: 1, title: "Spirited Away", original_title: "千と千尋の神隠し", genres: [{ id: 16, name: "Animation" }, { id: 14, name: "Fantasy" }] });
+  assert.deepEqual(m.genres, ["Animation", "Fantasy"]);
+  assert.equal(m.originalTitle, "千と千尋の神隠し");
+  const same = C.movieFromDetails({ id: 2, title: "Low Tide", original_title: "Low Tide" }, "US", { genres: ["Drama"] });
+  assert.equal(same.originalTitle, null);
+  assert.deepEqual(same.genres, ["Drama"], "keeps known genres when a response has none");
+});
+
+test("title search ignores case, accents, punctuation and word order", () => {
+  const m = { title: "Spider-Man: Beyond the Café", genres: [] };
+  assert.ok(C.matches(m, { q: "spider man" }));
+  assert.ok(C.matches(m, { q: "CAFE beyond" }));
+  assert.ok(C.matches(m, { q: "spid" }), "partial words match while typing");
+  assert.ok(!C.matches(m, { q: "spider woman" }));
+  assert.ok(C.matches({ title: "Spirited Away", originalTitle: "Sen to Chihiro" }, { q: "chihiro" }), "original title counts");
+  assert.ok(C.matches(m, { q: "   " }), "blank search matches everything");
+});
+
+test("selected genres all have to be on the film, and combine with the title search", () => {
+  const hc = { title: "Night Shift", genres: ["Horror", "Comedy"] };
+  const h = { title: "Night Train", genres: ["Horror"] };
+  assert.ok(C.matches(hc, { genres: ["Horror", "Comedy"] }));
+  assert.ok(!C.matches(h, { genres: ["Horror", "Comedy"] }));
+  assert.ok(C.matches(h, { genres: new Set(["Horror"]) }), "accepts a Set");
+  assert.ok(!C.matches({ title: "Untagged" }, { genres: ["Horror"] }), "a film with no genres yet doesn't match a genre filter");
+  assert.ok(!C.matches(hc, { q: "train", genres: ["Horror"] }));
+  assert.ok(C.matches(h, { q: "train", genres: ["Horror"] }));
+});
+
+test("filterActive is false for an empty or whitespace-only filter", () => {
+  assert.equal(C.filterActive({ q: "  ", genres: new Set() }), false);
+  assert.equal(C.filterActive({ q: "a" }), true);
+  assert.equal(C.filterActive({ genres: ["Drama"] }), true);
+});
+
+test("genreCounts lists genres on your films, most common first, then A to Z", () => {
+  const counts = C.genreCounts([{ genres: ["Horror", "Comedy"] }, { genres: ["Horror", "Horror"] }, { genres: ["Drama"] }, {}]);
+  assert.deepEqual(counts, [{ name: "Horror", count: 2 }, { name: "Comedy", count: 1 }, { name: "Drama", count: 1 }]);
+});
+
 test("sanitize repairs imported data: clamps stars to half steps, drops junk, defaults settings", () => {
   const s = C.sanitize({ movies: { 9: { title: "X", hype: 7, score: 2.26 }, bad: { nope: 1 } }, settings: { lead: 99, key: "k" } });
   assert.equal(s.movies[9].hype, 5);

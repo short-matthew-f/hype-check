@@ -46,7 +46,9 @@ let refreshing = false;
 async function refreshStale() {
   if (refreshing || !C.authFor(db.settings.key) || !navigator.onLine) return;
   refreshing = true;
-  const due = all().filter(m => m.score == null && Date.now() - (m.fetchedAt || 0) > REFRESH_AFTER);
+  // Unrated films: dates can slip, so re-check twice a day. Any film without genres yet (added before
+  // genres were stored, rated ones included): fetch once so it shows up under the genre chips.
+  const due = all().filter(m => (m.score == null && Date.now() - (m.fetchedAt || 0) > REFRESH_AFTER) || !Array.isArray(m.genres));
   const moved = [];
   const queue = [...due];
   const worker = async () => {
@@ -125,10 +127,59 @@ function mountStarInput(el, value, onChange) {
 
 // ---------- tabs ----------
 const main = $("#main");
+// Title search + genre chips over your own films, shared by the Watchlist and Seen tabs.
+// The bar is built once per tab and then left alone, so typing never loses focus; only the chips and
+// the list under it are redrawn.
+const filter = { q: "", genres: new Set() };
+let barTab = null;
+const inTab = t => all().filter(m => !m.skipped && (t === "seen" ? m.score != null : m.score == null));
+
 function render() {
   $("#title").textContent = { list: "Watchlist", seen: "Seen", stats: "Hype vs real" }[tab];
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
-  main.innerHTML = tab === "list" ? listView() : tab === "seen" ? seenView() : statsView();
+  const films = tab === "stats" ? [] : inTab(tab);
+  if (!films.length) { barTab = null; main.innerHTML = tab === "list" ? listView([]) : tab === "seen" ? seenView([]) : statsView(); return; }
+  if (barTab !== tab || !$("#filters", main)) {
+    main.innerHTML = `<div id="filters" class="filters">
+        <input type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search your films by title" aria-label="Search your films by title">
+        <div class="chips" role="group" aria-label="Filter by genre"></div>
+      </div><div id="content"></div>`;
+    const input = $("#filters input", main);
+    input.value = filter.q;
+    input.addEventListener("input", () => { filter.q = input.value; paintFilters(); });
+    input.addEventListener("keydown", e => { if (e.key === "Enter") input.blur(); });
+    $("#filters .chips", main).addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.clear != null) { filter.genres.clear(); filter.q = ""; input.value = ""; }
+      else filter.genres.has(b.dataset.genre) ? filter.genres.delete(b.dataset.genre) : filter.genres.add(b.dataset.genre);
+      paintFilters();
+    });
+    barTab = tab;
+  }
+  paintFilters();
+}
+
+function paintFilters() {
+  const films = inTab(tab);
+  const counts = C.genreCounts(films);
+  for (const g of filter.genres) if (!counts.some(c => c.name === g)) counts.push({ name: g, count: 0 }); // keep picked chips visible
+  counts.sort((a, b) => filter.genres.has(b.name) - filter.genres.has(a.name)); // picked first: the row redraws scrolled to its start
+  const active = C.filterActive(filter);
+  $("#filters .chips", main).innerHTML = (active ? `<button class="chip clear" data-clear>Clear</button>` : "") +
+    (counts.length ? counts.map(c => `<button class="chip" data-genre="${esc(c.name)}" aria-pressed="${filter.genres.has(c.name)}">${esc(c.name)} <span>${c.count}</span></button>`).join("")
+      : `<span class="chip-note">Genres appear as your films load from TMDB</span>`);
+  const shown = films.filter(m => C.matches(m, filter));
+  $("#content", main).innerHTML = shown.length ? (tab === "list" ? listView(shown, active) : seenView(shown))
+    : `<div class="empty"><h3>No films match</h3><p>Nothing ${tab === "seen" ? "you've rated" : "on your watchlist"} fits ${describeFilter()}.</p>
+       <button class="btn quiet" style="max-width:200px" data-act="clear-filter">Clear search</button></div>`;
+}
+
+function describeFilter() {
+  const parts = [];
+  if (C.normalize(filter.q)) parts.push(`“${esc(filter.q.trim())}”`);
+  if (filter.genres.size) parts.push([...filter.genres].map(esc).join(" + "));
+  return parts.join(" in ");
 }
 document.querySelector(".tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-tab]");
@@ -143,14 +194,15 @@ main.addEventListener("click", e => {
   if (a.dataset.open) openMovie(+a.dataset.open);
   else if (a.dataset.act === "add") openAdd();
   else if (a.dataset.act === "settings") openSettings();
+  else if (a.dataset.act === "clear-filter") { filter.q = ""; filter.genres.clear(); const i = $("#filters input", main); if (i) i.value = ""; paintFilters(); }
 });
 $("#btn-add").addEventListener("click", openAdd);
 $("#btn-settings").addEventListener("click", openSettings);
 
 const TICKET_ICON = '<svg class="big" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4.5a2.5 2.5 0 0 0 0-5Z"/><path d="M14 4v16" stroke-dasharray="2 2.5"/></svg>';
 
-function listView() {
-  const g = C.grouped(all(), new Date(), lead());
+function listView(films, filtered = false) {
+  const g = C.grouped(films, new Date(), lead());
   const count = Object.values(g).reduce((s, x) => s + x.length, 0);
   if (!count) {
     const noKey = !C.authFor(db.settings.key);
@@ -161,7 +213,7 @@ function listView() {
   }
   let html = "";
   const next = g.soon[0];
-  if (next) {
+  if (next && !filtered) { // the heads-up banner is for the whole list, not a search result
     const d = C.daysUntil(next.release);
     html += `<div class="banner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
       <span><b>${esc(next.title)}</b> ${d === 1 ? "opens tomorrow" : `opens in ${d} days`}${g.soon.length > 1 ? ` · ${g.soon.length - 1} more within ${lead()} days` : ""}</span></div>`;
@@ -192,8 +244,8 @@ function card(m, status) {
     <div class="right">${right}</div></button>`;
 }
 
-function seenView() {
-  const seen = all().filter(m => m.score != null).sort((a, b) => (b.seenAt || "").localeCompare(a.seenAt || ""));
+function seenView(films) {
+  const seen = films.filter(m => m.score != null).sort((a, b) => (b.seenAt || "").localeCompare(a.seenAt || ""));
   if (!seen.length) return `<div class="empty">${TICKET_ICON}<h3>No movies rated</h3><p>When you see something from your list, open it and rate it. It lands here with your hype next to the real thing.</p></div>`;
   return `<div class="section"><h2>Most recent first</h2><span class="count">${seen.length}</span></div>` + seen.map(m => `
     <button class="card" data-open="${m.id}">${posterHTML(m)}
@@ -360,7 +412,7 @@ async function openConfirm(id) {
 function heroHTML(m) {
   const d = C.daysUntil(m.release);
   const soon = d > 0 && d <= lead();
-  const meta = [m.year, m.runtime ? `${Math.floor(m.runtime / 60)}h ${m.runtime % 60}m` : null].filter(Boolean).join(" · ");
+  const meta = [m.year, m.runtime ? `${Math.floor(m.runtime / 60)}h ${m.runtime % 60}m` : null, (m.genres || []).slice(0, 3).join(", ")].filter(Boolean).join(" · ");
   return `<div class="hero">${posterHTML(m, "w342")}<div><h3>${esc(m.title)}</h3><div class="meta">${esc(meta)}</div>
     <div class="when ${soon ? "soon" : ""}">${esc(whenLine(m))}</div>
     ${m.release && d > 1 ? `<div class="meta">${esc(fmtDate(m.release))}${m.releaseType === 4 ? " · streaming release" : ""}</div>` : ""}

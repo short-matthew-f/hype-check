@@ -26,6 +26,7 @@ The key is saved only in the app's storage on your phone. It is not in the code,
 - **Where to watch:** For any released movie, the detail sheet lists streaming, free, rent and buy options in your region (data from JustWatch via TMDB). Movies that have been out a while show "Streaming on X" right on their card.
 - **Rate:** Open the movie and rate it. Your hype stays visible next to your rating, and it can't be changed once you've rated.
 - **Hype vs real:** Shows a verdict, plus bias (average of real − hype), miss (average absolute error) and Pearson r. There's a bar chart of each delta in the order you saw the movies, with a 5-movie rolling average; a scatter of hype against real with the y = x line; and a calibration table ("when you hype it 4★, it turns out 3.6★").
+- **Search your films:** Watchlist and Seen each have a search box and a row of genre chips. Typed words match the title or original title in any order, partial words included, ignoring case, accents and punctuation. Chips list only the genres on that tab's films, with counts. Picking two chips narrows the list ("Horror" + "Comedy" = horror comedies). Films added before genres were stored get theirs filled in automatically the next time the app opens online.
 - **Backup:** Export and import JSON from Settings. The key is stripped from exports.
 
 ## iPhone screen handling
@@ -49,6 +50,9 @@ The key is saved only in the app's storage on your phone. It is not in the code,
 | **"Already seen it" adds a rating with no hype** | A hype guess made after seeing the movie isn't a guess, so those movies are left out of the stats. |
 | **Verdict uses bias and miss together** | A bias of 0 can come from +2 and −2 cancelling out. So the verdict only says "right on" when the average miss is under 0.75★. |
 | **Half-star scale (½–5)** | Fine enough to show deltas, and quick to set with one swipe. |
+| **Search covers only your films** | The Add screen already searches all of TMDB, so this is for finding things you've saved. |
+| **Picking more genres narrows the list** | The alternative (a film matching any picked genre) was rejected: on a list this size, narrowing is the more useful behavior. |
+| **The search sticks when you switch between Watchlist and Seen** | One search question ("anything horror?") spans both tabs. **Not done:** filtering the Hype vs real stats by genre. It's possible, but you didn't ask for it. |
 | **No framework, no build step** | Plain ES modules, so it's easy to change from a phone or straight on GitHub. |
 
 ## Fixes
@@ -59,7 +63,7 @@ The key is saved only in the app's storage on your phone. It is not in the code,
 
 ## Tests
 
-`node --test tests/core.test.mjs` runs 16 behavior tests on `core.js`. They cover calendar-day counting (including across DST), release-type preference, token vs key auth, provider grouping, detecting slipped dates, list grouping, bias/miss/r, the verdict, .ics output (dates, escaping, CRLF, line folding), and repairing imported data.
+`node --test tests/core.test.mjs` runs 21 behavior tests on `core.js`. They cover calendar-day counting (including across DST), release-type preference, token vs key auth, provider grouping, detecting slipped dates, list grouping, bias/miss/r, the verdict, .ics output (dates, escaping, CRLF, line folding), repairing imported data, and title/genre search.
 
 ## Not yet tested on a real iPhone
 
