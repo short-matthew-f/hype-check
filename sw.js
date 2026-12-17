@@ -1,5 +1,5 @@
 // Hype Check service worker: the app opens offline; TMDB data always comes fresh from the network.
-const VERSION = "hype-check-v1";
+const VERSION = "hype-check-v2";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "core.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 const IMAGES = "hype-check-images";
 

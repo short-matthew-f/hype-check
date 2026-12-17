@@ -51,6 +51,10 @@ The key is saved only in the app's storage on your phone. It is not in the code,
 | **Half-star scale (½–5)** | Fine enough to show deltas, and quick to set with one swipe. |
 | **No framework, no build step** | Plain ES modules, so it's easy to change from a phone or straight on GitHub. |
 
+## Fixes
+
+- **2026-12-17: Add screen was blank while the keyboard was up (seen on a real iPhone).** The search field was focused while its screen was still sliding up from below the bottom edge. iOS scrolled the document toward the field, which left the screen out of view until the keyboard closed. Fix: screens now fade in already in place instead of sliding; focus uses `preventScroll`; and the document snaps back to the top when the keyboard closes or a screen closes. *Rejected:* waiting until the slide finishes to focus. iOS only opens the keyboard for a focus that happens inside the tap itself.
+
 ## Tests
 
 `node --test tests/core.test.mjs` runs 16 behavior tests on `core.js`. They cover calendar-day counting (including across DST), release-type preference, token vs key auth, provider grouping, detecting slipped dates, list grouping, bias/miss/r, the verdict, .ics output (dates, escaping, CRLF, line folding), and repairing imported data.

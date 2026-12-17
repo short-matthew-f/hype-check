@@ -279,15 +279,22 @@ function closeSheet(all = false) {
     const el = sheets.pop();
     if (!el) break;
     el.classList.remove("open");
-    setTimeout(() => el.remove(), 300);
+    setTimeout(() => el.remove(), 200);
   }
+  resetScroll();
 }
+
+// iOS scrolls the whole document to keep a focused field above the keyboard, and doesn't always
+// scroll it back. Our layout never scrolls the document, so any offset is that leftover: undo it.
+function resetScroll() { if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0); }
+document.addEventListener("focusout", () => setTimeout(resetScroll, 50));
+window.visualViewport?.addEventListener("resize", () => { if (window.visualViewport.height >= window.innerHeight - 1) resetScroll(); });
 
 // ---------- add ----------
 function openAdd() {
   const el = openSheet({ title: "Add a movie", body: `<div class="search"><input type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Movie title"></div><div class="results"></div>` });
   const input = $("input", el), results = $(".results", el);
-  input.focus(); // still inside the tap, so iOS opens the keyboard
+  input.focus({ preventScroll: true }); // still inside the tap, so iOS opens the keyboard; the sheet is already in place
   if (!C.authFor(db.settings.key)) results.innerHTML = `<p class="note">Add your TMDB key in Settings first.</p>`;
   let timer = 0, seq = 0;
   input.addEventListener("input", () => {
